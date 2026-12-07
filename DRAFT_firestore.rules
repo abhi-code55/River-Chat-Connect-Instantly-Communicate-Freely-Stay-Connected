@@ -1,0 +1,296 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    // Global default-deny safety net
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    // ---------------------------------------------------------
+    // Global Hardened Primitives
+    // ---------------------------------------------------------
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function isVerified() {
+      return isSignedIn() && request.auth.token.email_verified == true;
+    }
+
+    function isValidId(id) {
+      return id is string && id.size() >= 1 && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+
+    function incoming() {
+      return request.resource.data;
+    }
+
+    function existing() {
+      return resource.data;
+    }
+
+    function isOwner(uid) {
+      return isSignedIn() && request.auth.uid == uid;
+    }
+
+    function isValidModelId(val) {
+      return val is string && val.size() <= 64 && val in ['gemini-4-hydrogen', 'gemini-4-hydrogen-deep', 'gemini-3.1-flash-lite'];
+    }
+
+    function isValidResponseStyle(val) {
+      return val is string && val.size() <= 24 && val in ['balanced', 'concise', 'creative', 'technical', 'tutor', 'analytical'];
+    }
+
+    function isValidTheme(val) {
+      return val is string && val.size() <= 16 && val in ['light', 'dark', 'system'];
+    }
+
+    // ---------------------------------------------------------
+    // Validation Blueprints (Anti-Update-Gap)
+    // ---------------------------------------------------------
+    function isValidUserProfile(data, userId) {
+      return data.keys().hasAll(['uid', 'email', 'displayName', 'photoURL', 'bio', 'createdAt', 'updatedAt']) &&
+        data.keys().hasOnly(['uid', 'email', 'displayName', 'photoURL', 'bio', 'createdAt', 'updatedAt']) &&
+        isValidId(data.uid) &&
+        data.uid == request.auth.uid &&
+        data.uid == userId &&
+        data.email is string && data.email.size() >= 3 && data.email.size() <= 254 &&
+        data.displayName is string && data.displayName.size() >= 1 && data.displayName.size() <= 100 &&
+        data.photoURL is string && data.photoURL.size() <= 65536 &&
+        data.bio is string && data.bio.size() <= 300 &&
+        data.createdAt is timestamp &&
+        data.updatedAt is timestamp;
+    }
+
+    function isValidUserSettings(data, userId) {
+      return data.keys().hasAll([
+          'userId', 'theme', 'language', 'responseStyle', 'modelId',
+          'enterToSend', 'saveHistory', 'streamResponses', 'customInstructions',
+          'createdAt', 'updatedAt'
+        ]) &&
+        data.keys().hasOnly([
+          'userId', 'theme', 'language', 'responseStyle', 'modelId',
+          'enterToSend', 'saveHistory', 'streamResponses', 'customInstructions',
+          'createdAt', 'updatedAt'
+        ]) &&
+        isValidId(data.userId) &&
+        data.userId == request.auth.uid &&
+        data.userId == userId &&
+        isValidTheme(data.theme) &&
+        data.language is string && data.language.size() >= 2 && data.language.size() <= 40 &&
+        isValidResponseStyle(data.responseStyle) &&
+        isValidModelId(data.modelId) &&
+        data.enterToSend is bool &&
+        data.saveHistory is bool &&
+        data.streamResponses is bool &&
+        data.customInstructions is string && data.customInstructions.size() <= 1500 &&
+        data.createdAt is timestamp &&
+        data.updatedAt is timestamp;
+    }
+
+    function isValidConversation(data) {
+      return data.keys().hasAll([
+          'userId', 'title', 'modelId', 'responseStyle', 'messageCount',
+          'lastMessagePreview', 'isPinned', 'createdAt', 'updatedAt'
+        ]) &&
+        data.keys().hasOnly([
+          'userId', 'title', 'modelId', 'responseStyle', 'messageCount',
+          'lastMessagePreview', 'isPinned', 'createdAt', 'updatedAt'
+        ]) &&
+        isValidId(data.userId) &&
+        data.userId == request.auth.uid &&
+        data.title is string && data.title.size() >= 1 && data.title.size() <= 120 &&
+        isValidModelId(data.modelId) &&
+        isValidResponseStyle(data.responseStyle) &&
+        data.messageCount is int && data.messageCount >= 0 && data.messageCount <= 10000 &&
+        data.lastMessagePreview is string && data.lastMessagePreview.size() <= 200 &&
+        data.isPinned is bool &&
+        data.createdAt is timestamp &&
+        data.updatedAt is timestamp;
+    }
+
+    function isValidMessage(data, conversationId) {
+      return data.keys().hasAll([
+          'conversationId', 'userId', 'role', 'content', 'modelId',
+          'responseStyle', 'attachments', 'sequence', 'edited',
+          'createdAt', 'updatedAt'
+        ]) &&
+        data.keys().hasOnly([
+          'conversationId', 'userId', 'role', 'content', 'modelId',
+          'responseStyle', 'attachments', 'sequence', 'edited',
+          'createdAt', 'updatedAt'
+        ]) &&
+        isValidId(data.conversationId) &&
+        data.conversationId == conversationId &&
+        isValidId(data.userId) &&
+        data.userId == request.auth.uid &&
+        data.role is string && data.role.size() <= 16 && data.role in ['user', 'assistant'] &&
+        data.content is string && data.content.size() <= 100000 &&
+        data.modelId is string && data.modelId.size() <= 64 &&
+        data.responseStyle is string && data.responseStyle.size() <= 24 &&
+        data.attachments is list && data.attachments.size() <= 5 &&
+        (data.attachments.size() == 0 || data.attachments[0] is map) &&
+        data.sequence is int && data.sequence >= 0 && data.sequence <= 100000 &&
+        data.edited is bool &&
+        data.createdAt is timestamp &&
+        data.updatedAt is timestamp;
+    }
+
+    // Master Gate helper for conversation ownership
+    function isConversationOwner(conversationId) {
+      return exists(/databases/$(database)/documents/conversations/$(conversationId)) &&
+        get(/databases/$(database)/documents/conversations/$(conversationId)).data.userId == request.auth.uid;
+    }
+
+    // ---------------------------------------------------------
+    // Collection: /users/{userId} (PII Isolated, Owner-Only)
+    // ---------------------------------------------------------
+    match /users/{userId} {
+      allow get: if isSignedIn() && isValidId(userId) && isOwner(userId);
+      allow list: if false;
+
+      allow create: if isVerified() &&
+        isValidId(userId) &&
+        isOwner(userId) &&
+        isValidUserProfile(incoming(), userId) &&
+        incoming().createdAt == request.time &&
+        incoming().updatedAt == request.time;
+
+      allow update: if isVerified() &&
+        isValidId(userId) &&
+        isOwner(userId) &&
+        isValidUserProfile(incoming(), userId) &&
+        incoming().uid == existing().uid &&
+        incoming().createdAt == existing().createdAt &&
+        incoming().updatedAt == request.time && (
+          // Action: Update profile details
+          incoming().diff(existing()).affectedKeys().hasOnly(['displayName', 'photoURL', 'bio', 'updatedAt']) ||
+          // Action: Sync email from auth provider
+          incoming().diff(existing()).affectedKeys().hasOnly(['email', 'displayName', 'photoURL', 'updatedAt'])
+        );
+
+      allow delete: if isVerified() && isValidId(userId) && isOwner(userId);
+    }
+
+    // ---------------------------------------------------------
+    // Collection: /userSettings/{userId} (Owner-Only)
+    // ---------------------------------------------------------
+    match /userSettings/{userId} {
+      allow get: if isSignedIn() && isValidId(userId) && isOwner(userId);
+      allow list: if false;
+
+      allow create: if isVerified() &&
+        isValidId(userId) &&
+        isOwner(userId) &&
+        isValidUserSettings(incoming(), userId) &&
+        incoming().createdAt == request.time &&
+        incoming().updatedAt == request.time;
+
+      allow update: if isVerified() &&
+        isValidId(userId) &&
+        isOwner(userId) &&
+        isValidUserSettings(incoming(), userId) &&
+        incoming().userId == existing().userId &&
+        incoming().createdAt == existing().createdAt &&
+        incoming().updatedAt == request.time && (
+          // Action: Update appearance and language
+          incoming().diff(existing()).affectedKeys().hasOnly(['theme', 'language', 'updatedAt']) ||
+          // Action: Update chat & privacy preferences
+          incoming().diff(existing()).affectedKeys().hasOnly([
+            'responseStyle', 'modelId', 'enterToSend', 'saveHistory',
+            'streamResponses', 'customInstructions', 'updatedAt'
+          ]) ||
+          // Action: Bulk settings save
+          incoming().diff(existing()).affectedKeys().hasOnly([
+            'theme', 'language', 'responseStyle', 'modelId',
+            'enterToSend', 'saveHistory', 'streamResponses',
+            'customInstructions', 'updatedAt'
+          ])
+        );
+
+      allow delete: if isVerified() && isValidId(userId) && isOwner(userId);
+    }
+
+    // ---------------------------------------------------------
+    // Collection: /conversations/{conversationId} (Owner-Only)
+    // ---------------------------------------------------------
+    match /conversations/{conversationId} {
+      allow get: if isSignedIn() && isValidId(conversationId) && existing().userId == request.auth.uid;
+      allow list: if isSignedIn() && resource.data.userId == request.auth.uid;
+
+      allow create: if isVerified() &&
+        isValidId(conversationId) &&
+        isValidConversation(incoming()) &&
+        incoming().createdAt == request.time &&
+        incoming().updatedAt == request.time;
+
+      allow update: if isVerified() &&
+        isValidId(conversationId) &&
+        isValidConversation(incoming()) &&
+        existing().userId == request.auth.uid &&
+        incoming().userId == existing().userId &&
+        incoming().createdAt == existing().createdAt &&
+        incoming().updatedAt == request.time && (
+          // Action: Rename conversation
+          incoming().diff(existing()).affectedKeys().hasOnly(['title', 'updatedAt']) ||
+          // Action: Pin or unpin conversation
+          incoming().diff(existing()).affectedKeys().hasOnly(['isPinned', 'updatedAt']) ||
+          // Action: Change model or response style
+          incoming().diff(existing()).affectedKeys().hasOnly(['modelId', 'responseStyle', 'updatedAt']) ||
+          // Action: Record message activity
+          incoming().diff(existing()).affectedKeys().hasOnly(['messageCount', 'lastMessagePreview', 'updatedAt']) ||
+          // Action: Update title and activity together (auto-title on first message or clear chat)
+          incoming().diff(existing()).affectedKeys().hasOnly(['title', 'messageCount', 'lastMessagePreview', 'updatedAt'])
+        );
+
+      allow delete: if isVerified() && isValidId(conversationId) && existing().userId == request.auth.uid;
+
+      // ---------------------------------------------------------
+      // Subcollection: /conversations/{conversationId}/messages/{messageId}
+      // ---------------------------------------------------------
+      match /messages/{messageId} {
+        allow get: if isSignedIn() &&
+          isValidId(conversationId) &&
+          isValidId(messageId) &&
+          existing().userId == request.auth.uid &&
+          isConversationOwner(conversationId);
+
+        // Cost-optimized list rule (zero get() lookups)
+        allow list: if isSignedIn() && resource.data.userId == request.auth.uid;
+
+        allow create: if isVerified() &&
+          isValidId(conversationId) &&
+          isValidId(messageId) &&
+          isValidMessage(incoming(), conversationId) &&
+          incoming().createdAt == request.time &&
+          incoming().updatedAt == request.time &&
+          isConversationOwner(conversationId);
+
+        allow update: if isVerified() &&
+          isValidId(conversationId) &&
+          isValidId(messageId) &&
+          isValidMessage(incoming(), conversationId) &&
+          existing().userId == request.auth.uid &&
+          incoming().userId == existing().userId &&
+          incoming().conversationId == existing().conversationId &&
+          incoming().role == existing().role &&
+          incoming().sequence == existing().sequence &&
+          incoming().createdAt == existing().createdAt &&
+          incoming().updatedAt == request.time &&
+          isConversationOwner(conversationId) && (
+            // Action: Edit user message
+            incoming().diff(existing()).affectedKeys().hasOnly(['content', 'edited', 'updatedAt']) ||
+            // Action: Regenerate assistant response
+            incoming().diff(existing()).affectedKeys().hasOnly(['content', 'modelId', 'responseStyle', 'updatedAt'])
+          );
+
+        allow delete: if isVerified() &&
+          isValidId(conversationId) &&
+          isValidId(messageId) &&
+          existing().userId == request.auth.uid &&
+          isConversationOwner(conversationId);
+      }
+    }
+  }
+}

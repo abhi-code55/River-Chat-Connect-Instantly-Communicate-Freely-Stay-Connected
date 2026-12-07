@@ -1,0 +1,306 @@
+{
+  "entities": {
+    "UserProfile": {
+      "title": "User Profile",
+      "description": "Private profile document for an authenticated Nexa AI user.",
+      "type": "object",
+      "properties": {
+        "uid": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$",
+          "description": "Firebase Authentication UID matching the document ID."
+        },
+        "email": {
+          "type": "string",
+          "format": "email",
+          "minLength": 3,
+          "maxLength": 254,
+          "description": "User email address (PII, owner-only)."
+        },
+        "displayName": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 100,
+          "description": "User display name shown in the sidebar and profile."
+        },
+        "photoURL": {
+          "type": "string",
+          "minLength": 0,
+          "maxLength": 65536,
+          "description": "Avatar URL or compressed thumbnail data URL."
+        },
+        "bio": {
+          "type": "string",
+          "minLength": 0,
+          "maxLength": 300,
+          "description": "Short personal bio or role context."
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp when the profile was created."
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp when the profile was last updated."
+        }
+      },
+      "required": [
+        "uid",
+        "email",
+        "displayName",
+        "photoURL",
+        "bio",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "UserSettings": {
+      "title": "User Settings",
+      "description": "Persistent theme, language, AI preference, and privacy settings per user.",
+      "type": "object",
+      "properties": {
+        "userId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$",
+          "description": "Owner UID matching the document ID."
+        },
+        "theme": {
+          "type": "string",
+          "enum": ["light", "dark", "system"],
+          "maxLength": 16,
+          "description": "UI color theme preference."
+        },
+        "language": {
+          "type": "string",
+          "minLength": 2,
+          "maxLength": 40,
+          "description": "Preferred language for AI responses."
+        },
+        "responseStyle": {
+          "type": "string",
+          "enum": ["balanced", "concise", "creative", "technical", "tutor", "analytical"],
+          "maxLength": 24,
+          "description": "Default AI response style."
+        },
+        "modelId": {
+          "type": "string",
+          "enum": ["gemini-4-hydrogen", "gemini-4-hydrogen-deep", "gemini-3.1-flash-lite"],
+          "maxLength": 64,
+          "description": "Default Gemini model selection."
+        },
+        "enterToSend": {
+          "type": "boolean",
+          "description": "Whether pressing Enter sends a message."
+        },
+        "saveHistory": {
+          "type": "boolean",
+          "description": "Whether conversations are saved to Firestore."
+        },
+        "streamResponses": {
+          "type": "boolean",
+          "description": "Whether AI responses stream incrementally."
+        },
+        "customInstructions": {
+          "type": "string",
+          "minLength": 0,
+          "maxLength": 1500,
+          "description": "Optional standing instructions applied to AI conversations."
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp when settings were initialized."
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp when settings were last updated."
+        }
+      },
+      "required": [
+        "userId",
+        "theme",
+        "language",
+        "responseStyle",
+        "modelId",
+        "enterToSend",
+        "saveHistory",
+        "streamResponses",
+        "customInstructions",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "Conversation": {
+      "title": "Conversation",
+      "description": "Metadata for an AI chat thread owned by a single authenticated user.",
+      "type": "object",
+      "properties": {
+        "userId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$",
+          "description": "Owner UID who created and controls this conversation."
+        },
+        "title": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 120,
+          "description": "Human-readable conversation title."
+        },
+        "modelId": {
+          "type": "string",
+          "enum": ["gemini-4-hydrogen", "gemini-4-hydrogen-deep", "gemini-3.1-flash-lite"],
+          "maxLength": 64,
+          "description": "Active Gemini model mode for this thread."
+        },
+        "responseStyle": {
+          "type": "string",
+          "enum": ["balanced", "concise", "creative", "technical", "tutor", "analytical"],
+          "maxLength": 24,
+          "description": "Active AI response style for this thread."
+        },
+        "messageCount": {
+          "type": "integer",
+          "description": "Total number of persisted messages in this conversation."
+        },
+        "lastMessagePreview": {
+          "type": "string",
+          "minLength": 0,
+          "maxLength": 200,
+          "description": "Truncated snippet of the latest message for search and preview."
+        },
+        "isPinned": {
+          "type": "boolean",
+          "description": "Whether the conversation is pinned to the top of the sidebar."
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp when the conversation was created."
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp of the most recent update."
+        }
+      },
+      "required": [
+        "userId",
+        "title",
+        "modelId",
+        "responseStyle",
+        "messageCount",
+        "lastMessagePreview",
+        "isPinned",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "Message": {
+      "title": "Message",
+      "description": "Individual user or AI message belonging to a conversation.",
+      "type": "object",
+      "properties": {
+        "conversationId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$",
+          "description": "Parent conversation document ID."
+        },
+        "userId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$",
+          "description": "Owner UID matching parent conversation owner."
+        },
+        "role": {
+          "type": "string",
+          "enum": ["user", "assistant"],
+          "maxLength": 16,
+          "description": "Author role of the message."
+        },
+        "content": {
+          "type": "string",
+          "minLength": 0,
+          "maxLength": 100000,
+          "description": "Markdown or plain text message body."
+        },
+        "modelId": {
+          "type": "string",
+          "minLength": 0,
+          "maxLength": 64,
+          "description": "Model identifier used for assistant messages."
+        },
+        "responseStyle": {
+          "type": "string",
+          "minLength": 0,
+          "maxLength": 24,
+          "description": "Response style used when generating this message."
+        },
+        "attachments": {
+          "type": "array",
+          "description": "Bounded list (max 5) of attachment metadata objects."
+        },
+        "sequence": {
+          "type": "integer",
+          "description": "Monotonically increasing message order index."
+        },
+        "edited": {
+          "type": "boolean",
+          "description": "Indicates whether this message was edited after creation."
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp when the message was created."
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp when the message was last updated."
+        }
+      },
+      "required": [
+        "conversationId",
+        "userId",
+        "role",
+        "content",
+        "modelId",
+        "responseStyle",
+        "attachments",
+        "sequence",
+        "edited",
+        "createdAt",
+        "updatedAt"
+      ]
+    }
+  },
+  "firestore": {
+    "/users/{userId}": {
+      "schema": { "$ref": "#/entities/UserProfile" },
+      "description": "Owner-only user profile and PII document."
+    },
+    "/userSettings/{userId}": {
+      "schema": { "$ref": "#/entities/UserSettings" },
+      "description": "Owner-only theme, language, AI, and privacy preferences."
+    },
+    "/conversations/{conversationId}": {
+      "schema": { "$ref": "#/entities/Conversation" },
+      "description": "User-owned chat conversations."
+    },
+    "/conversations/{conversationId}/messages/{messageId}": {
+      "schema": { "$ref": "#/entities/Message" },
+      "description": "Messages belonging to a specific user-owned conversation."
+    }
+  }
+}

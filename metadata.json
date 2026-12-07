@@ -1,0 +1,6 @@
+{
+  "name": "Nexa AI",
+  "description": "Full-stack AI chat workspace powered by Gemini with real-time streaming, multimodal analysis, persistent conversation history, and Firebase authentication.",
+  "requestFramePermissions": ["microphone"],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}
