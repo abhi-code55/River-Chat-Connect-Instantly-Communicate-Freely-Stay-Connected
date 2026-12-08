@@ -109,6 +109,8 @@ export function mapAuthError(err: unknown): string {
       return 'For security, please sign out and sign back in before completing this sensitive action.';
     case 'auth/too-many-requests':
       return 'Too many attempts. Please wait a few minutes before trying again.';
+    case 'auth/unauthorized-domain':
+      return 'This domain is not authorized for sign-in yet. Add this hostname in Firebase Console > Authentication > Settings > Authorized domains.';
     default:
       return err instanceof Error ? err.message : 'Authentication request failed.';
   }

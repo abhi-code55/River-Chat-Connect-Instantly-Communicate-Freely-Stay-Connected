@@ -17,8 +17,8 @@ function normalizeBasePath(rawBase?: string): string {
 }
 
 export default defineConfig(() => {
-  const isGitHubPages = process.env.GITHUB_PAGES === 'true';
   const base = normalizeBasePath(process.env.VITE_BASE_PATH);
+  const isGitHubPages = process.env.GITHUB_PAGES === 'true' || base !== '/';
 
   return {
     base,

@@ -112,6 +112,11 @@ export async function streamChatCompletion(req: StreamCompletionRequest): Promis
 
   if (!response.ok) {
     const errPayload = (await response.json().catch(() => ({}))) as { error?: string };
+    if (!API_BASE_URL && (response.status === 404 || response.status === 405)) {
+      throw new Error(
+        'Backend API endpoint not found on this static host. Configure VITE_API_BASE_URL with your Express server URL to enable AI streaming.'
+      );
+    }
     throw new Error(errPayload.error || `AI request failed (${response.status}).`);
   }
 

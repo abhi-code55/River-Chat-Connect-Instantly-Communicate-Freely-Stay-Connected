@@ -96,7 +96,7 @@ export function AuthPage({ initialOobCode = null }: AuthPageProps) {
         setMode('login');
         setPassword('');
         setConfirmPassword('');
-        window.history.replaceState({}, '', '/');
+        window.history.replaceState({}, '', import.meta.env.BASE_URL || '/');
       }
     } catch (err) {
       setErrorMessage(err instanceof Error ? err.message : 'Authentication failed.');
