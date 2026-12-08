@@ -1,5 +1,14 @@
-import {createRoot} from 'react-dom/client';
+import { createRoot } from 'react-dom/client';
 import App from './App.tsx';
 import './index.css';
 
-createRoot(document.getElementById('root')!).render(<App />);
+const rootEl = document.getElementById('root');
+
+if (rootEl) {
+  try {
+    createRoot(rootEl).render(<App />);
+  } catch (err) {
+    console.error('Failed to mount River Chat:', err);
+    rootEl.textContent = 'Unable to load River Chat. Please refresh the page.';
+  }
+}

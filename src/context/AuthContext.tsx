@@ -177,22 +177,29 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
   }, []);
 
   useEffect(() => {
-    const unsubscribe = onAuthStateChanged(auth, async (firebaseUser) => {
-      setUser(firebaseUser);
-      if (firebaseUser) {
-        await hydrateUserDocs(firebaseUser);
-      } else {
-        setProfile(null);
-        setSettings((prev) => ({
-          ...DEFAULT_USER_SETTINGS,
-          userId: '',
-          theme: prev.theme,
-          createdAt: null,
-          updatedAt: null,
-        }));
+    const unsubscribe = onAuthStateChanged(
+      auth,
+      async (firebaseUser) => {
+        setUser(firebaseUser);
+        if (firebaseUser) {
+          await hydrateUserDocs(firebaseUser);
+        } else {
+          setProfile(null);
+          setSettings((prev) => ({
+            ...DEFAULT_USER_SETTINGS,
+            userId: '',
+            theme: prev.theme,
+            createdAt: null,
+            updatedAt: null,
+          }));
+        }
+        setAuthReady(true);
+      },
+      (err) => {
+        console.error('Firebase auth state error:', err);
+        setAuthReady(true);
       }
-      setAuthReady(true);
-    });
+    );
     return unsubscribe;
   }, [hydrateUserDocs]);
 
