@@ -2,7 +2,12 @@ node_modules/
 build/
 dist/
 coverage/
+.vite/
 .DS_Store
 *.log
+*.local
+server.js
+firebase-debug.log*
+firestore-debug.log*
 .env*
 !.env.example

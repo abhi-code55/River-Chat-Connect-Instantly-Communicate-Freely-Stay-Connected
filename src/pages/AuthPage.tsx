@@ -110,7 +110,7 @@ export function AuthPage({ initialOobCode = null }: AuthPageProps) {
       {/* Left architectural showcase panel (desktop) */}
       <div className="relative hidden overflow-hidden bg-slate-900 lg:col-span-5 lg:flex lg:flex-col lg:justify-between">
         <img
-          src="/src/assets/images/nexa_auth_architecture_1795496134666.jpg"
+          src={`${import.meta.env.BASE_URL}src/assets/images/nexa_auth_architecture_1795496134666.jpg`}
           alt="Frosted architectural glass and brushed dark slate interior"
           referrerPolicy="no-referrer"
           className="absolute inset-0 h-full w-full object-cover"

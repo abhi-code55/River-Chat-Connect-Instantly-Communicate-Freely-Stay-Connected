@@ -10,10 +10,29 @@ async function startServer(): Promise<void> {
   app.set('trust proxy', 1);
   app.disable('x-powered-by');
 
-  // Security headers (no X-Frame-Options so AI Studio iframe preview works seamlessly)
-  app.use((_req, res, next) => {
+  const allowedOrigins = new Set(
+    [serverEnv.appUrl, ...(process.env.ALLOWED_ORIGINS || '').split(',')]
+      .map((origin) => origin.trim().replace(/\/+$/, ''))
+      .filter((origin) => origin && origin !== 'MY_APP_URL')
+  );
+
+  // Security & allowlisted CORS headers (no X-Frame-Options so AI Studio iframe preview works seamlessly)
+  app.use((req, res, next) => {
     res.setHeader('X-Content-Type-Options', 'nosniff');
     res.setHeader('Referrer-Policy', 'strict-origin-when-cross-origin');
+
+    const origin = req.headers.origin;
+    if (origin && allowedOrigins.has(origin.replace(/\/+$/, ''))) {
+      res.setHeader('Access-Control-Allow-Origin', origin);
+      res.setHeader('Vary', 'Origin');
+      res.setHeader('Access-Control-Allow-Methods', 'GET,POST,PATCH,DELETE,OPTIONS');
+      res.setHeader('Access-Control-Allow-Headers', 'Authorization,Content-Type');
+    }
+
+    if (req.method === 'OPTIONS') {
+      res.status(204).end();
+      return;
+    }
     next();
   });
 

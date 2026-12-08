@@ -2,6 +2,12 @@ import { auth } from '../config/firebase';
 import type { ModelOptionId, ResponseStyleId } from '../config/constants';
 import type { PendingAttachment } from '../types/chat';
 
+const API_BASE_URL = (import.meta.env.VITE_API_BASE_URL || '').trim().replace(/\/+$/, '');
+
+function apiUrl(endpoint: string): string {
+  return `${API_BASE_URL}${endpoint}`;
+}
+
 async function getAuthHeader(): Promise<Record<string, string>> {
   const user = auth.currentUser;
   if (!user) {
@@ -18,7 +24,7 @@ export async function verifyServerSession(): Promise<{
   user: { uid: string; email: string; emailVerified: boolean; name: string; picture: string };
 }> {
   const headers = await getAuthHeader();
-  const res = await fetch('/api/auth/verify', { headers });
+  const res = await fetch(apiUrl('/api/auth/verify'), { headers });
   if (!res.ok) {
     const data = (await res.json().catch(() => ({}))) as { error?: string };
     throw new Error(data.error || 'Failed to verify session.');
@@ -38,7 +44,7 @@ export async function uploadAttachmentFile(file: File): Promise<{
   const formData = new FormData();
   formData.append('file', file);
 
-  const res = await fetch('/api/attachments/upload', {
+  const res = await fetch(apiUrl('/api/attachments/upload'), {
     method: 'POST',
     headers,
     body: formData,
@@ -87,7 +93,7 @@ export interface StreamCompletionRequest {
 
 export async function streamChatCompletion(req: StreamCompletionRequest): Promise<string> {
   const headers = await getAuthHeader();
-  const response = await fetch('/api/chat/stream', {
+  const response = await fetch(apiUrl('/api/chat/stream'), {
     method: 'POST',
     headers: {
       ...headers,
@@ -169,7 +175,7 @@ export async function streamChatCompletion(req: StreamCompletionRequest): Promis
 
 export async function generateAutoTitle(prompt: string): Promise<string> {
   const headers = await getAuthHeader();
-  const res = await fetch('/api/chat/title', {
+  const res = await fetch(apiUrl('/api/chat/title'), {
     method: 'POST',
     headers: {
       ...headers,
